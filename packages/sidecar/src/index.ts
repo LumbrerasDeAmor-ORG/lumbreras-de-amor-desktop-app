@@ -1,5 +1,37 @@
 import Module from "node:module";
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Cargar .env desde el directorio actual o la raíz del monorepo si existe (sin sobreescribir env ya definidas).
+function cargarEnvSiExiste() {
+  const __dirnameActual = path.dirname(fileURLToPath(import.meta.url));
+  const candidatos = [
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(__dirnameActual, "../../../.env"),
+    path.resolve(path.dirname(process.execPath), ".env"),
+  ];
+  for (const archivo of candidatos) {
+    if (!fs.existsSync(archivo)) continue;
+    const contenido = fs.readFileSync(archivo, "utf8");
+    for (const linea of contenido.split(/\r?\n/)) {
+      const limpia = linea.trim();
+      if (!limpia || limpia.startsWith("#")) continue;
+      const idx = limpia.indexOf("=");
+      if (idx <= 0) continue;
+      const clave = limpia.slice(0, idx).trim();
+      let valor = limpia.slice(idx + 1).trim();
+      if ((valor.startsWith('"') && valor.endsWith('"')) || (valor.startsWith("'") && valor.endsWith("'"))) {
+        valor = valor.slice(1, -1);
+      }
+      if (process.env[clave] === undefined) {
+        process.env[clave] = valor;
+      }
+    }
+    break;
+  }
+}
+cargarEnvSiExiste();
 
 // Configuración de rutas para módulos nativos (.node) cuando se ejecuta como binario autónomo
 const binaryDir = path.dirname(process.execPath);
@@ -39,6 +71,7 @@ const {
   obtenerDiplomaPorId,
   eliminarDiploma,
   crearPlantilla,
+  actualizarPlantilla,
   obtenerPlantillas,
   obtenerPlantillaPorId,
   eliminarPlantilla,
@@ -51,16 +84,28 @@ const {
 } = await import("@lumbreras/database");
 
 const PORT = Number(process.env.PORT) || 4111;
-const db = createDatabaseClient({ mode: "local", url: process.env.DATABASE_URL });
+const esEntornoTest = Boolean(process.env.VITEST) || process.env.NODE_ENV === "test";
+const usarTurso =
+  !esEntornoTest && Boolean(process.env.TURSO_DATABASE_URL?.trim()) && Boolean(process.env.TURSO_AUTH_TOKEN?.trim());
 
-// Asegurar datos de prueba iniciales en SQLite local
+const db = usarTurso
+  ? createDatabaseClient({
+      mode: "turso",
+      url: process.env.TURSO_DATABASE_URL!.trim(),
+      authToken: process.env.TURSO_AUTH_TOKEN!.trim(),
+    })
+  : createDatabaseClient({ mode: "local", url: process.env.DATABASE_URL });
+
+const etiquetaDb = usarTurso ? "Turso (remota)" : "SQLite local";
+
+// Asegurar datos de prueba iniciales
 try {
   const seeded = await seedDatabaseIfNeeded(db);
   console.log(
-    `[Sidecar] Base de datos SQLite sincronizada (${seeded.mujeresCount} mujeres, ${seeded.ninosCount} niños, ${seeded.voluntariosCount} voluntarios, ${seeded.eventosCount} eventos, ${seeded.jornadasCount} jornadas, ${seeded.donacionesCount} donaciones, ${seeded.diplomasCount} diplomas)`
+    `[Sidecar] Base de datos ${etiquetaDb} sincronizada (${seeded.mujeresCount} mujeres, ${seeded.ninosCount} niños, ${seeded.voluntariosCount} voluntarios, ${seeded.eventosCount} eventos, ${seeded.jornadasCount} jornadas, ${seeded.donacionesCount} donaciones, ${seeded.diplomasCount} diplomas)`
   );
 } catch (err) {
-  console.warn("[Sidecar] No se pudo verificar el seed inicial:", (err as Error).message);
+  console.warn(`[Sidecar] No se pudo verificar el seed inicial (${etiquetaDb}):`, (err as Error).message);
 }
 
 const corsHeaders = {
@@ -114,12 +159,24 @@ function mapDiplomaBody(body: Record<string, any>) {
   return out;
 }
 
+function parseConfigSeguro(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 function mapPlantilla(p: any, incluirHtml = false) {
+  const config = parseConfigSeguro(p.config_json);
   return {
     id: String(p.id_plantilla),
     nombre: p.nombre,
     descripcion: p.descripcion ?? "",
     esPredeterminada: !!p.es_predeterminada,
+    esVisual: Boolean(config),
+    config,
     diplomasCount: p._count?.diplomas ?? 0,
     creadaEl: p.created_at ? new Date(p.created_at).toISOString() : null,
     ...(incluirHtml ? { html: p.html } : {}),
@@ -900,18 +957,24 @@ export async function handleRequest(req: Request, database = db): Promise<Respon
 
           if (!segmento) {
             if (req.method === "GET") {
+              const incluirHtml = url.searchParams.get("conHtml") === "1";
               const rows = await obtenerPlantillas(db);
               return jsonResponse({
                 success: true,
-                data: rows.map((p: any) => mapPlantilla(p)),
+                data: rows.map((p: any) => mapPlantilla(p, incluirHtml)),
                 marcadores: MARCADORES_DIPLOMA,
                 usaPredeterminadaDelSistema: !rows.some((p: any) => p.es_predeterminada),
               });
             }
             if (req.method === "POST") {
               const body = await leerBody();
-              const created = await crearPlantilla(db, { nombre: body.nombre, descripcion: body.descripcion, html: body.html });
-              return jsonResponse({ success: true, data: mapPlantilla({ ...created, _count: { diplomas: 0 } }) }, 201);
+              const created = await crearPlantilla(db, {
+                nombre: body.nombre,
+                descripcion: body.descripcion,
+                html: body.html,
+                config: body.config,
+              });
+              return jsonResponse({ success: true, data: mapPlantilla({ ...created, _count: { diplomas: 0 } }, true) }, 201);
             }
           } else if (segmento === "base" && req.method === "GET") {
             // Diseño por defecto, descargable como punto de partida para una plantilla propia.
@@ -933,6 +996,16 @@ export async function handleRequest(req: Request, database = db): Promise<Respon
             if (!accion && req.method === "GET") {
               const row = await obtenerPlantillaPorId(db, id);
               return row ? jsonResponse({ success: true, data: mapPlantilla(row, true) }) : noEncontrado("Plantilla");
+            }
+            if (!accion && req.method === "PUT") {
+              const body = await leerBody();
+              const updated = await actualizarPlantilla(db, id, {
+                nombre: body.nombre,
+                descripcion: body.descripcion,
+                html: body.html,
+                config: body.config,
+              });
+              return updated ? jsonResponse({ success: true, data: mapPlantilla(updated, true) }) : noEncontrado("Plantilla");
             }
             if (!accion && req.method === "DELETE") {
               return (await eliminarPlantilla(db, id)) ? jsonResponse({ success: true }) : noEncontrado("Plantilla");

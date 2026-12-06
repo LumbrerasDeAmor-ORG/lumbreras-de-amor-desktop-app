@@ -8,6 +8,7 @@
   "scripts": {
     "generate": "prisma generate",
     "push": "prisma db push",
+    "push:turso": "bun run src/push-turso.ts",
     "seed": "bun run src/seed.ts"
   },
   "dependencies": {

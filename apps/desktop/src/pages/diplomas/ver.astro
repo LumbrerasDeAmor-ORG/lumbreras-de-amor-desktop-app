@@ -6,11 +6,10 @@ import Layout from "../../layouts/Layout.astro";
 import Icon from "../../componentes/icon.astro";
 ---
 
-<Layout title="Vista del diploma" subtitle="Previsualización del diploma con su plantilla HTML" active="diplomas">
+<Layout title="Vista del diploma" subtitle="Previsualización y descarga en PDF del diploma" active="diplomas">
   <div slot="actions">
     <a href="/diplomas" class="btn btn-ghost">← Volver al listado</a>
     <a id="btn-editar" href="/diplomas" class="btn btn-ghost" hidden>Editar diploma</a>
-    <button id="btn-descargar" type="button" class="btn btn-ghost" disabled><Icon name="download" /> HTML</button>
     <button id="btn-imprimir" type="button" class="btn btn-ghost" disabled><Icon name="printer" /> Imprimir</button>
     <button id="btn-pdf" type="button" class="btn btn-primary" disabled><Icon name="download" /> Guardar PDF</button>
   </div>
@@ -33,7 +32,7 @@ import Icon from "../../componentes/icon.astro";
          El iframe mide una hoja A4 (1123x794 px) y se escala al ancho disponible. -->
     <iframe id="marco" title="Vista previa del diploma" class="block origin-top-left border-0 bg-white" style="width:1123px;height:794px;" scrolling="no" sandbox="allow-same-origin allow-modals"></iframe>
   </div>
-  <p class="mx-auto mt-3 max-w-[1100px] text-xs text-slate-400 print:hidden">El diseño está preparado para papel A4 horizontal. Podés guardarlo directamente como PDF o enviarlo a imprimir.</p>
+  <p class="mx-auto mt-3 max-w-[1100px] text-xs text-slate-400 print:hidden">El diseño está preparado para papel A4 horizontal. Podés descargarlo directamente en PDF o enviarlo a imprimir.</p>
 </Layout>
 
 <script>
@@ -53,7 +52,6 @@ import Icon from "../../componentes/icon.astro";
   const marco = document.getElementById("marco") as HTMLIFrameElement;
   const selector = document.getElementById("selector-plantilla") as HTMLSelectElement;
   const btnImprimir = document.getElementById("btn-imprimir") as HTMLButtonElement;
-  const btnDescargar = document.getElementById("btn-descargar") as HTMLButtonElement;
   const btnPdf = document.getElementById("btn-pdf") as HTMLButtonElement;
   const estadoEl = document.getElementById("estado-vista")!;
   const errorEl = document.getElementById("error-vista")!;
@@ -75,7 +73,7 @@ import Icon from "../../componentes/icon.astro";
     try {
       htmlActual = await renderizarDiplomaHtml(diploma.id, selector.value || undefined);
       marco.srcdoc = htmlActual;
-      btnImprimir.disabled = btnDescargar.disabled = btnPdf.disabled = false;
+      btnImprimir.disabled = btnPdf.disabled = false;
     } catch (e) {
       mostrarError(`No se pudo generar el diploma: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -91,7 +89,7 @@ import Icon from "../../componentes/icon.astro";
         return;
       }
       document.getElementById("info-nombre")!.textContent = diploma.nombre;
-      document.getElementById("info-titulo")!.textContent = `${diploma.titulo} · ${diploma.codigo}`;
+      document.getElementById("info-titulo")!.textContent = `Motivo del diploma: ${diploma.titulo} · ${diploma.codigo}`;
       const btnEditar = document.getElementById("btn-editar") as HTMLAnchorElement | null;
       if (btnEditar && idParam) {
         btnEditar.href = `/diplomas/nuevo?id=${encodeURIComponent(diploma.id)}`;
@@ -114,17 +112,6 @@ import Icon from "../../componentes/icon.astro";
   btnImprimir.addEventListener("click", () => {
     marco.contentWindow?.focus();
     marco.contentWindow?.print();
-  });
-  btnDescargar.addEventListener("click", () => {
-    const blob = new Blob([htmlActual], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(diploma?.codigo ?? "diploma").toLowerCase()}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   btnPdf.addEventListener("click", async () => {
     if (!diploma || !htmlActual) return;

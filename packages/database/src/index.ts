@@ -25,6 +25,7 @@ export function createDatabaseClient(config: DbConfig = { mode: "local" }): Pris
 
 export * from "@prisma/client";
 export * from "./repositories.js";
+export * from "./diplomaConfig.js";
 export * from "./diplomas.js";
 export {
   seedDatabaseIfNeeded,

@@ -366,6 +366,7 @@ model PlantillaDiploma {
   nombre            String    @unique
   descripcion       String?
   html              String
+  config_json       String?
   es_predeterminada Boolean   @default(false)
   created_at        DateTime? @default(now())
   updated_at        DateTime? @updatedAt

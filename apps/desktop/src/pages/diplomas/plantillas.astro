@@ -1,0 +1,230 @@
+---
+// apps/desktop/src/pages/diplomas/plantillas.astro
+// Submódulo de Diplomas: galería y gestión de plantillas actuales (visuales y HTML).
+import Layout from "../../layouts/Layout.astro";
+import Icon from "../../componentes/icon.astro";
+---
+
+<Layout
+  title="Plantillas de Diplomas"
+  subtitle="Visualizá, administrá y diseñá los estilos disponibles para emitir diplomas en PDF"
+  active="diplomas-plantillas"
+>
+  <div slot="actions">
+    <a href="/diplomas" class="btn btn-ghost">← Listado de diplomas</a>
+    <a href="/diplomas/disenador" class="btn btn-primary">+ Diseñar nueva plantilla</a>
+  </div>
+
+  <p id="estado-plantillas" class="mb-4 min-h-5 text-[13px] text-slate-600" role="status"></p>
+  <p id="error-plantillas" class="form-error mb-4" style="display:none;"></p>
+
+  <div id="grid-plantillas" class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+    {Array.from({ length: 3 }).map(() => (
+      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div class="skeleton w-full !rounded-none" style="aspect-ratio: 297 / 210;"></div>
+        <div class="space-y-3 p-4">
+          <div class="flex gap-2">
+            <div class="skeleton h-5 w-24 rounded-full"></div>
+            <div class="skeleton h-5 w-20 rounded-full"></div>
+          </div>
+          <div class="skeleton h-4 w-3/4"></div>
+          <div class="skeleton h-3 w-full"></div>
+          <div class="flex gap-2 pt-3">
+            <div class="skeleton h-8 flex-1 rounded-lg"></div>
+            <div class="skeleton h-8 w-20 rounded-lg"></div>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+</Layout>
+
+<script>
+  import {
+    listarPlantillas,
+    eliminarPlantillaApi,
+    marcarPlantillaPredeterminada,
+    usarDisenoDelSistema,
+    type Plantilla,
+  } from "../../lib/diplomas";
+  import {
+    CONFIG_PLANTILLA_PREDETERMINADA,
+    aplicarDatosEjemplo,
+    compilarConfigPlantillaAHtml,
+  } from "../../lib/diplomaConfig";
+
+  const grid = document.getElementById("grid-plantillas")!;
+  const estadoEl = document.getElementById("estado-plantillas")!;
+  const errorEl = document.getElementById("error-plantillas")!;
+
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const mostrarError = (msg: string) => {
+    errorEl.textContent = msg;
+    errorEl.style.display = "block";
+  };
+
+  function escalarMiniaturas() {
+    document.querySelectorAll<HTMLElement>(".thumb-stage").forEach((stage) => {
+      const iframe = stage.querySelector<HTMLIFrameElement>("iframe");
+      if (!iframe) return;
+      const actualizar = () => {
+        const scale = stage.clientWidth / 1123;
+        iframe.style.transform = `scale(${scale})`;
+      };
+      new ResizeObserver(actualizar).observe(stage);
+      actualizar();
+    });
+  }
+
+  function crearTarjetaPlantilla(opts: {
+    id: string;
+    nombre: string;
+    descripcion: string;
+    esSistema?: boolean;
+    esPredeterminada: boolean;
+    esVisual: boolean;
+    diplomasCount?: number;
+    htmlPreview: string;
+  }): HTMLElement {
+    const card = document.createElement("article");
+    card.className =
+      "flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-card-hover";
+
+    const badges: string[] = [];
+    if (opts.esPredeterminada) {
+      badges.push('<span class="badge badge-baja">Predeterminada</span>');
+    }
+    if (opts.esSistema) {
+      badges.push('<span class="badge badge-curso">Sistema</span>');
+    } else if (opts.esVisual) {
+      badges.push('<span class="badge badge-curso">Editor visual</span>');
+    } else {
+      badges.push('<span class="badge badge-media">HTML</span>');
+    }
+
+    const usosTexto = opts.esSistema
+      ? "Diseño base incluido en la aplicación"
+      : `${opts.diplomasCount ?? 0} ${(opts.diplomasCount ?? 0) === 1 ? "diploma asignado" : "diplomas asignados"}`;
+
+    card.innerHTML = `
+      <div class="thumb-stage relative w-full overflow-hidden border-b border-slate-200 bg-slate-100" style="aspect-ratio: 297 / 210;">
+        <iframe
+          title="Vista previa de ${esc(opts.nombre)}"
+          class="pointer-events-none block origin-top-left border-0 bg-white"
+          style="width:1123px;height:794px;"
+          scrolling="no"
+          sandbox=""
+        ></iframe>
+      </div>
+      <div class="flex flex-1 flex-col p-4">
+        <div class="mb-2 flex flex-wrap items-center gap-1.5">${badges.join("")}</div>
+        <h3 class="text-[15px] font-semibold text-slate-900">${esc(opts.nombre)}</h3>
+        <p class="mt-1 line-clamp-2 text-xs text-slate-500">${esc(opts.descripcion || "Sin descripción")}</p>
+        <p class="mt-2 text-[11px] font-medium text-slate-400">${esc(usosTexto)}</p>
+        <div class="mt-auto flex flex-wrap gap-2 pt-4">
+          ${
+            opts.esSistema
+              ? `<a href="/diplomas/disenador" class="btn btn-primary btn-sm flex-1">Personalizar copia</a>`
+              : opts.esVisual
+                ? `<a href="/diplomas/disenador?id=${encodeURIComponent(opts.id)}" class="btn btn-primary btn-sm flex-1">Editar diseño</a>`
+                : `<a href="/diplomas/ver?plantilla=${encodeURIComponent(opts.id)}" class="btn btn-primary btn-sm flex-1">Previsualizar</a>`
+          }
+          ${
+            !opts.esPredeterminada
+              ? `<button type="button" class="btn btn-ghost btn-sm" data-accion="predeterminada" data-id="${esc(opts.id)}" data-sistema="${opts.esSistema ? "1" : "0"}">Usar por defecto</button>`
+              : ""
+          }
+          ${
+            !opts.esSistema
+              ? `<a href="/diplomas/ver?plantilla=${encodeURIComponent(opts.id)}" class="btn btn-ghost btn-sm">Ver</a>
+                 <button type="button" class="btn btn-ghost btn-sm text-red-600 hover:border-red-300 hover:bg-red-50" data-accion="eliminar" data-id="${esc(opts.id)}" data-nombre="${esc(opts.nombre)}">Eliminar</button>`
+              : `<a href="/diplomas/ver?plantilla=default" class="btn btn-ghost btn-sm">Ver</a>`
+          }
+        </div>
+      </div>
+    `;
+
+    const iframe = card.querySelector<HTMLIFrameElement>("iframe")!;
+    iframe.srcdoc = opts.htmlPreview;
+    return card;
+  }
+
+  async function cargar() {
+    errorEl.style.display = "none";
+    estadoEl.textContent = "Actualizando plantillas...";
+    try {
+      const { data: plantillas, usaPredeterminadaDelSistema } = await listarPlantillas(true);
+      grid.innerHTML = "";
+
+      const htmlSistema = aplicarDatosEjemplo(compilarConfigPlantillaAHtml(CONFIG_PLANTILLA_PREDETERMINADA));
+      grid.appendChild(
+        crearTarjetaPlantilla({
+          id: "default",
+          nombre: "Diseño Institucional (Sistema)",
+          descripcion: "Plantilla clásica en formato A4 horizontal con marco doble morado y verde azulado.",
+          esSistema: true,
+          esPredeterminada: usaPredeterminadaDelSistema,
+          esVisual: true,
+          htmlPreview: htmlSistema,
+        })
+      );
+
+      for (const p of plantillas as Plantilla[]) {
+        const htmlBase = p.html || (p.config ? compilarConfigPlantillaAHtml(p.config) : "");
+        grid.appendChild(
+          crearTarjetaPlantilla({
+            id: p.id,
+            nombre: p.nombre,
+            descripcion: p.descripcion,
+            esPredeterminada: p.esPredeterminada,
+            esVisual: Boolean(p.esVisual || p.config),
+            diplomasCount: p.diplomasCount,
+            htmlPreview: aplicarDatosEjemplo(htmlBase),
+          })
+        );
+      }
+
+      escalarMiniaturas();
+      estadoEl.textContent = `${plantillas.length + 1} ${plantillas.length === 0 ? "plantilla disponible" : "plantillas disponibles"} (incluyendo el diseño del sistema).`;
+    } catch (e) {
+      grid.innerHTML = "";
+      estadoEl.textContent = "";
+      mostrarError(`No se pudieron cargar las plantillas: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  grid.addEventListener("click", async (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-accion]");
+    if (!btn) return;
+    const accion = btn.dataset.accion;
+    const id = btn.dataset.id ?? "";
+    errorEl.style.display = "none";
+
+    try {
+      if (accion === "predeterminada") {
+        btn.disabled = true;
+        if (btn.dataset.sistema === "1") {
+          await usarDisenoDelSistema();
+        } else {
+          await marcarPlantillaPredeterminada(id);
+        }
+        await cargar();
+      } else if (accion === "eliminar") {
+        const nombre = btn.dataset.nombre ?? "esta plantilla";
+        if (!window.confirm(`¿Eliminar la plantilla "${nombre}"? Los diplomas que la usaban volverán al diseño predeterminado.`)) {
+          return;
+        }
+        btn.disabled = true;
+        await eliminarPlantillaApi(id);
+        await cargar();
+      }
+    } catch (e) {
+      btn.disabled = false;
+      mostrarError(`No se pudo completar la acción: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  });
+
+  cargar();
+</script>

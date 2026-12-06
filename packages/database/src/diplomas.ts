@@ -1,5 +1,10 @@
-// Módulo de Diplomas: validación, plantillas HTML, renderizado y acceso a datos.
+// Módulo de Diplomas: validación, plantillas HTML/visuales, renderizado y acceso a datos.
 import type { PrismaClient } from "@prisma/client";
+import {
+  compilarConfigPlantillaAHtml,
+  normalizarConfigPlantilla,
+  type PlantillaDiplomaConfig,
+} from "./diplomaConfig.js";
 
 export const ORGANIZACION = "Lumbreras de Amor ONG";
 export const MAX_HTML_PLANTILLA_BYTES = 512 * 1024;
@@ -212,12 +217,42 @@ export interface PlantillaInput {
   nombre?: unknown;
   descripcion?: unknown;
   html?: unknown;
+  config?: unknown;
 }
 
-export function validarPlantilla(input: PlantillaInput): { nombre: string; descripcion: string | null; html: string } {
+export function validarPlantilla(input: PlantillaInput): {
+  nombre: string;
+  descripcion: string | null;
+  html: string;
+  config_json: string | null;
+} {
   const nombre = texto(input.nombre);
-  const html = typeof input.html === "string" ? input.html : "";
   if (!nombre) throw new ErrorValidacion("El nombre de la plantilla es obligatorio");
+
+  // Si se envía configuración visual JSON, se normaliza y se compila automáticamente a HTML A4.
+  if (input.config !== undefined && input.config !== null) {
+    let rawConfig: unknown = input.config;
+    if (typeof rawConfig === "string") {
+      try {
+        rawConfig = JSON.parse(rawConfig);
+      } catch {
+        throw new ErrorValidacion("La configuración visual de la plantilla no es un JSON válido");
+      }
+    }
+    const configNormalizada: PlantillaDiplomaConfig = normalizarConfigPlantilla(rawConfig);
+    const htmlCompilado = compilarConfigPlantillaAHtml(configNormalizada);
+    if (Buffer.byteLength(htmlCompilado, "utf8") > MAX_HTML_PLANTILLA_BYTES) {
+      throw new ErrorValidacion("La plantilla supera el tamaño máximo de 512 KB");
+    }
+    return {
+      nombre,
+      descripcion: textoONulo(input.descripcion),
+      html: htmlCompilado,
+      config_json: JSON.stringify(configNormalizada),
+    };
+  }
+
+  const html = typeof input.html === "string" ? input.html : "";
   if (!html.trim()) throw new ErrorValidacion("El archivo HTML está vacío");
   if (Buffer.byteLength(html, "utf8") > MAX_HTML_PLANTILLA_BYTES) {
     throw new ErrorValidacion("La plantilla supera el tamaño máximo de 512 KB");
@@ -225,7 +260,7 @@ export function validarPlantilla(input: PlantillaInput): { nombre: string; descr
   if (!/\{\{\s*nombre\s*\}\}/.test(html) || !/\{\{\s*titulo\s*\}\}/.test(html)) {
     throw new ErrorValidacion("La plantilla debe incluir al menos los marcadores {{nombre}} y {{titulo}}");
   }
-  return { nombre, descripcion: textoONulo(input.descripcion), html: sanitizarHtml(html) };
+  return { nombre, descripcion: textoONulo(input.descripcion), html: sanitizarHtml(html), config_json: null };
 }
 
 export async function crearPlantilla(db: PrismaClient, input: PlantillaInput) {
@@ -233,6 +268,29 @@ export async function crearPlantilla(db: PrismaClient, input: PlantillaInput) {
   const duplicada = await db.plantillaDiploma.findUnique({ where: { nombre: data.nombre } });
   if (duplicada) throw new ErrorValidacion("Ya existe una plantilla con ese nombre");
   return db.plantillaDiploma.create({ data });
+}
+
+export async function actualizarPlantilla(db: PrismaClient, id: number, input: PlantillaInput) {
+  const existente = await db.plantillaDiploma.findUnique({ where: { id_plantilla: id } });
+  if (!existente) return null;
+
+  const data = validarPlantilla({
+    nombre: input.nombre !== undefined ? input.nombre : existente.nombre,
+    descripcion: input.descripcion !== undefined ? input.descripcion : existente.descripcion,
+    config: input.config !== undefined ? input.config : existente.config_json ? JSON.parse(existente.config_json) : undefined,
+    html: input.config !== undefined ? undefined : input.html !== undefined ? input.html : existente.html,
+  });
+
+  if (data.nombre !== existente.nombre) {
+    const duplicada = await db.plantillaDiploma.findUnique({ where: { nombre: data.nombre } });
+    if (duplicada) throw new ErrorValidacion("Ya existe una plantilla con ese nombre");
+  }
+
+  return db.plantillaDiploma.update({
+    where: { id_plantilla: id },
+    data,
+    include: { _count: { select: { diplomas: true } } },
+  });
 }
 
 export async function obtenerPlantillas(db: PrismaClient) {

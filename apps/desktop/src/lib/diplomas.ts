@@ -13,11 +13,15 @@ export interface Diploma {
   plantillaNombre: string;
 }
 
+import type { PlantillaDiplomaConfig } from "./diplomaConfig";
+
 export interface Plantilla {
   id: string;
   nombre: string;
   descripcion: string;
   esPredeterminada: boolean;
+  esVisual?: boolean;
+  config?: PlantillaDiplomaConfig | null;
   diplomasCount: number;
   creadaEl: string | null;
   html?: string;
@@ -65,10 +69,26 @@ export async function renderizarDiplomaHtml(id: string, plantilla?: string): Pro
   return res.text();
 }
 
-export const listarPlantillas = () =>
-  pedir<{ data: Plantilla[]; marcadores: string[]; usaPredeterminadaDelSistema: boolean }>("/plantillas-diploma");
-export const subirPlantilla = (p: { nombre: string; descripcion?: string; html: string }) =>
-  pedir<{ data: Plantilla }>("/plantillas-diploma", { method: "POST", body: JSON.stringify(p) }).then((r) => r.data);
+export const listarPlantillas = (conHtml = false) =>
+  pedir<{ data: Plantilla[]; marcadores: string[]; usaPredeterminadaDelSistema: boolean }>(
+    `/plantillas-diploma${conHtml ? "?conHtml=1" : ""}`
+  );
+export const obtenerPlantilla = (id: string) =>
+  pedir<{ data: Plantilla }>(`/plantillas-diploma/${encodeURIComponent(id)}`).then((r) => r.data);
+export const subirPlantilla = (p: {
+  nombre: string;
+  descripcion?: string;
+  html?: string;
+  config?: PlantillaDiplomaConfig;
+}) => pedir<{ data: Plantilla }>("/plantillas-diploma", { method: "POST", body: JSON.stringify(p) }).then((r) => r.data);
+export const actualizarPlantillaApi = (
+  id: string,
+  p: { nombre?: string; descripcion?: string; html?: string; config?: PlantillaDiplomaConfig }
+) =>
+  pedir<{ data: Plantilla }>(`/plantillas-diploma/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(p),
+  }).then((r) => r.data);
 export const eliminarPlantillaApi = (id: string) => pedir<unknown>(`/plantillas-diploma/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const marcarPlantillaPredeterminada = (id: string) =>
   pedir<unknown>(`/plantillas-diploma/${encodeURIComponent(id)}/predeterminada`, { method: "POST" });

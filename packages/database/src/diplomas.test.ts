@@ -9,9 +9,11 @@ import {
   obtenerDiplomaPorId,
   eliminarDiploma,
   crearPlantilla,
+  actualizarPlantilla,
   obtenerPlantillas,
   eliminarPlantilla,
   establecerPlantillaPredeterminada,
+  compilarConfigPlantillaAHtml,
   renderizarDiploma,
   aplicarPlantilla,
   sanitizarHtml,
@@ -186,6 +188,49 @@ describe("Módulo de Diplomas", () => {
       const d = await nuevo({ id_plantilla: p.id_plantilla });
       expect(await eliminarPlantilla(db, p.id_plantilla)).toBe(true);
       expect((await obtenerDiplomaPorId(db, d.id_diploma))?.id_plantilla).toBeNull();
+    });
+
+    it("crea, actualiza y renderiza plantillas visuales basadas en configuración JSON", async () => {
+      const p = await crearPlantilla(db, {
+        nombre: "Visual Test Ceremonia",
+        descripcion: "Plantilla visual con marca de agua y firmas",
+        config: {
+          margenExteriorMm: 12,
+          fondoColor: "#f7f2fa",
+          marcoEstilo: "esquinas",
+          marcaAguaActiva: true,
+          marcaAguaTexto: "HONOR ONG",
+          tituloPrincipal: "Certificado Especial",
+          firma1Nombre: "Licda. Ana Morales",
+          firma1Cargo: "Directora",
+        },
+      });
+      plantillasCreadas.push(p.id_plantilla);
+
+      expect(p.config_json).toBeTruthy();
+      expect(p.html).toContain("Certificado Especial");
+      expect(p.html).toContain("HONOR ONG");
+      expect(p.html).toContain("Licda. Ana Morales");
+      expect(p.html).toContain("{{nombre}}");
+      expect(p.html).toContain("{{titulo}}");
+
+      const actualizada = await actualizarPlantilla(db, p.id_plantilla, {
+        nombre: "Visual Test Ceremonia Editada",
+        config: {
+          tituloPrincipal: "Diploma Actualizado",
+          marcaAguaActiva: false,
+          fondoColor: "#ffffff",
+        },
+      });
+      expect(actualizada?.nombre).toBe("Visual Test Ceremonia Editada");
+      expect(actualizada?.html).toContain("Diploma Actualizado");
+      expect(actualizada?.html).not.toContain('class="marca-agua"');
+
+      const d = await nuevo({ id_plantilla: p.id_plantilla, nombre: "Sofía Pérez" });
+      const render = await renderizarDiploma(db, d.id_diploma);
+      expect(render?.html).toContain("Diploma Actualizado");
+      expect(render?.html).toContain("Sofía Pérez");
+      expect(compilarConfigPlantillaAHtml({ colorPrimario: "#123456" })).toContain("#123456");
     });
   });
 });

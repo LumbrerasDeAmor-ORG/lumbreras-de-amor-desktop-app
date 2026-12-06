@@ -1,0 +1,610 @@
+---
+// apps/desktop/src/pages/diplomas/disenador.astro
+// Diseñador visual de plantillas de diplomas (sin escribir HTML): márgenes, tipografía, fondo, marco, marca de agua y firmas.
+import Layout from "../../layouts/Layout.astro";
+import Icon from "../../componentes/icon.astro";
+import { FUENTES_DISPONIBLES, PRESETS_PLANTILLA } from "../../lib/diplomaConfig";
+---
+
+<Layout
+  title="Diseñador de Plantillas"
+  subtitle="Personalizá márgenes, tipografía, colores, fondo, marca de agua y firmas con vista previa en tiempo real"
+  active="diplomas-disenador"
+>
+  <div slot="actions">
+    <a href="/diplomas/plantillas" class="btn btn-ghost">← Ver plantillas</a>
+    <button id="btn-probar-pdf" type="button" class="btn btn-ghost">
+      <Icon name="download" /> Probar PDF
+    </button>
+    <button id="btn-guardar-plantilla" type="button" class="btn btn-primary">
+      <Icon name="check" /> Guardar plantilla
+    </button>
+  </div>
+
+  <p id="error-disenador" class="form-error mb-4" style="display:none;"></p>
+  <div
+    id="exito-disenador"
+    class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] font-medium text-emerald-900"
+    style="display:none;"
+    role="status"
+  >
+    <span id="exito-texto">Plantilla guardada correctamente.</span>
+    <a href="/diplomas/plantillas" class="btn btn-primary btn-sm">Ir a Plantillas</a>
+  </div>
+
+  <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[410px_minmax(0,1fr)]">
+    <!-- Panel izquierdo: controles estilo Word/Canva -->
+    <aside class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <div class="flex border-b border-slate-200 bg-slate-50 p-1.5 text-xs font-semibold" role="tablist">
+        <button type="button" class="tab-btn active flex-1 rounded-lg px-2 py-1.5 transition" data-tab="general">General</button>
+        <button type="button" class="tab-btn flex-1 rounded-lg px-2 py-1.5 transition" data-tab="estilo">Fondo</button>
+        <button type="button" class="tab-btn flex-1 rounded-lg px-2 py-1.5 transition" data-tab="texto">Letra</button>
+        <button type="button" class="tab-btn flex-1 rounded-lg px-2 py-1.5 transition" data-tab="marca">Marca</button>
+        <button type="button" class="tab-btn flex-1 rounded-lg px-2 py-1.5 transition" data-tab="contenido">Textos</button>
+      </div>
+
+      <div class="max-h-[calc(100vh-235px)] overflow-y-auto p-5">
+        <!-- TAB 1: GENERAL Y PRESETS -->
+        <section class="tab-panel space-y-4" data-panel="general">
+          <label class="form-label">
+            Nombre de la plantilla *
+            <input id="inp-nombre" type="text" class="form-control" placeholder="Ej: Diploma Voluntariado 2026" required />
+          </label>
+          <label class="form-label">
+            Descripción breve
+            <textarea id="inp-descripcion" rows="2" class="form-control" placeholder="Uso recomendado o evento para el que fue diseñada..."></textarea>
+          </label>
+
+          <div class="border-t border-slate-100 pt-4">
+            <p class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Estilos rápidos (punto de partida)</p>
+            <div class="grid grid-cols-2 gap-2">
+              {PRESETS_PLANTILLA.map((preset) => (
+                <button
+                  type="button"
+                  class="preset-btn rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800"
+                  data-preset={preset.id}
+                >
+                  {preset.nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-4 space-y-3">
+            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Márgenes y alineación</p>
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Margen exterior del marco</span>
+                <span id="val-margenExteriorMm" class="font-mono text-xs text-slate-500">8 mm</span>
+              </span>
+              <input id="cfg-margenExteriorMm" type="range" min="4" max="25" step="1" value="8" class="accent-brand-700" />
+            </label>
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Margen interior del contenido</span>
+                <span id="val-margenInteriorMm" class="font-mono text-xs text-slate-500">18 mm</span>
+              </span>
+              <input id="cfg-margenInteriorMm" type="range" min="8" max="36" step="1" value="18" class="accent-brand-700" />
+            </label>
+            <label class="form-label">
+              Alineación del texto
+              <select id="cfg-alineacion" class="form-control">
+                <option value="center">Centrado (clásico)</option>
+                <option value="left">Izquierda (moderno)</option>
+                <option value="right">Derecha</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- TAB 2: FONDO Y MARCO -->
+        <section class="tab-panel hidden space-y-4" data-panel="estilo">
+          <div class="grid grid-cols-2 gap-3">
+            <label class="form-label">
+              Color de fondo
+              <input id="cfg-fondoColor" type="color" value="#fffdf9" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+            </label>
+            <label class="form-label">
+              Color secundario (degradado)
+              <input id="cfg-fondoColorSecundario" type="color" value="#f8f2fb" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+            </label>
+          </div>
+
+          <label class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-slate-700">
+            <input id="cfg-fondoDegradado" type="checkbox" class="size-4 accent-brand-700" />
+            Usar degradado suave en el fondo
+          </label>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-700">Imagen de fondo (opcional)</span>
+              <button id="btn-quitar-fondo-img" type="button" class="text-xs font-medium text-red-600 hover:underline" hidden>
+                Quitar imagen
+              </button>
+            </div>
+            <input id="inp-fondo-imagen" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100" />
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Opacidad de la imagen</span>
+                <span id="val-fondoImagenOpacidad" class="font-mono text-xs text-slate-500">18%</span>
+              </span>
+              <input id="cfg-fondoImagenOpacidad" type="range" min="0.05" max="1" step="0.05" value="0.18" class="accent-brand-700" />
+            </label>
+          </div>
+
+          <div class="border-t border-slate-100 pt-4 space-y-3">
+            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Marco decorativo</p>
+            <label class="form-label">
+              Estilo de marco
+              <select id="cfg-marcoEstilo" class="form-control">
+                <option value="doble">Doble línea institucional</option>
+                <option value="simple">Línea simple</option>
+                <option value="punteado">Borde punteado + línea interna</option>
+                <option value="esquinas">Esquinas ornamentales</option>
+                <option value="ninguno">Sin marco</option>
+              </select>
+            </label>
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Grosor del marco</span>
+                <span id="val-marcoGrosorMm" class="font-mono text-xs text-slate-500">2.2 mm</span>
+              </span>
+              <input id="cfg-marcoGrosorMm" type="range" min="0.5" max="5" step="0.1" value="2.2" class="accent-brand-700" />
+            </label>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="form-label">
+                Color primario
+                <input id="cfg-colorPrimario" type="color" value="#4c1763" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+              </label>
+              <label class="form-label">
+                Color acento
+                <input id="cfg-colorSecundario" type="color" value="#71b8b1" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: TIPOGRAFÍA -->
+        <section class="tab-panel hidden space-y-4" data-panel="texto">
+          <label class="form-label">
+            Tipo de letra para títulos y nombre
+            <select id="cfg-fuenteTitulo" class="form-control">
+              {FUENTES_DISPONIBLES.map((f) => (
+                <option value={f.id}>{f.label}</option>
+              ))}
+            </select>
+          </label>
+          <label class="form-label">
+            Tipo de letra para cuerpo y detalles
+            <select id="cfg-fuenteCuerpo" class="form-control">
+              {FUENTES_DISPONIBLES.map((f) => (
+                <option value={f.id}>{f.label}</option>
+              ))}
+            </select>
+          </label>
+          <label class="form-label">
+            Color del texto principal
+            <input id="cfg-colorTexto" type="color" value="#1e0a2b" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+          </label>
+
+          <div class="border-t border-slate-100 pt-4 space-y-3">
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Tamaño del título principal</span>
+                <span id="val-tamanoTituloMm" class="font-mono text-xs text-slate-500">15 mm</span>
+              </span>
+              <input id="cfg-tamanoTituloMm" type="range" min="9" max="22" step="0.5" value="15" class="accent-brand-700" />
+            </label>
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Tamaño del nombre del destinatario</span>
+                <span id="val-tamanoNombreMm" class="font-mono text-xs text-slate-500">13 mm</span>
+              </span>
+              <input id="cfg-tamanoNombreMm" type="range" min="8" max="18" step="0.5" value="13" class="accent-brand-700" />
+            </label>
+            <label class="form-label">
+              <span class="flex justify-between">
+                <span>Tamaño del texto descriptivo</span>
+                <span id="val-tamanoCuerpoMm" class="font-mono text-xs text-slate-500">4.6 mm</span>
+              </span>
+              <input id="cfg-tamanoCuerpoMm" type="range" min="3.5" max="7" step="0.2" value="4.6" class="accent-brand-700" />
+            </label>
+          </div>
+        </section>
+
+        <!-- TAB 4: MARCA DE AGUA -->
+        <section class="tab-panel hidden space-y-4" data-panel="marca">
+          <label class="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-slate-800">
+            <input id="cfg-marcaAguaActiva" type="checkbox" class="size-4 accent-brand-700" />
+            Activar marca de agua en el fondo
+          </label>
+
+          <label class="form-label">
+            Texto de la marca de agua
+            <input id="cfg-marcaAguaTexto" type="text" class="form-control" value="LUMBRERAS DE AMOR" placeholder="Ej: LUMBRERAS DE AMOR" />
+          </label>
+          <label class="form-label">
+            Color de la marca de agua
+            <input id="cfg-marcaAguaColor" type="color" value="#4c1763" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
+          </label>
+          <label class="form-label">
+            <span class="flex justify-between">
+              <span>Opacidad</span>
+              <span id="val-marcaAguaOpacidad" class="font-mono text-xs text-slate-500">6%</span>
+            </span>
+            <input id="cfg-marcaAguaOpacidad" type="range" min="0.02" max="0.35" step="0.01" value="0.06" class="accent-brand-700" />
+          </label>
+          <label class="form-label">
+            <span class="flex justify-between">
+              <span>Tamaño de letra</span>
+              <span id="val-marcaAguaTamanoMm" class="font-mono text-xs text-slate-500">26 mm</span>
+            </span>
+            <input id="cfg-marcaAguaTamanoMm" type="range" min="12" max="42" step="1" value="26" class="accent-brand-700" />
+          </label>
+          <label class="form-label">
+            <span class="flex justify-between">
+              <span>Inclinación (rotación)</span>
+              <span id="val-marcaAguaRotacion" class="font-mono text-xs text-slate-500">-25°</span>
+            </span>
+            <input id="cfg-marcaAguaRotacion" type="range" min="-60" max="60" step="1" value="-25" class="accent-brand-700" />
+          </label>
+        </section>
+
+        <!-- TAB 5: TEXTOS Y FIRMAS -->
+        <section class="tab-panel hidden space-y-4" data-panel="contenido">
+          <div class="flex flex-wrap gap-4">
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-700">
+              <input id="cfg-mostrarEmblema" type="checkbox" checked class="size-4 accent-brand-700" />
+              Mostrar emblema
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-700">
+              <input id="cfg-mostrarCodigo" type="checkbox" checked class="size-4 accent-brand-700" />
+              Mostrar código
+            </label>
+          </div>
+
+          <label class="form-label">
+            Encabezado superior
+            <input id="cfg-encabezado" type="text" class="form-control" value="{{organizacion}}" />
+          </label>
+          <label class="form-label">
+            Título principal del diploma
+            <input id="cfg-tituloPrincipal" type="text" class="form-control" value="Diploma" />
+          </label>
+          <label class="form-label">
+            Texto introductorio
+            <input id="cfg-textoIntroduccion" type="text" class="form-control" value="se otorga con gratitud a" />
+          </label>
+          <label class="form-label">
+            Pie de fecha (podés usar &#123;&#123;fecha_entrega&#125;&#125;)
+            <input id="cfg-textoPie" type="text" class="form-control" value="Entregado el {{fecha_entrega}}" />
+          </label>
+
+          <div class="border-t border-slate-100 pt-4 space-y-3">
+            <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Firmas (opcionales)</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="form-label">
+                Firma 1 — Nombre
+                <input id="cfg-firma1Nombre" type="text" class="form-control" placeholder="Ej: Licda. Ana Morales" />
+              </label>
+              <label class="form-label">
+                Firma 1 — Cargo
+                <input id="cfg-firma1Cargo" type="text" class="form-control" placeholder="Ej: Dirección General" />
+              </label>
+              <label class="form-label">
+                Firma 2 — Nombre
+                <input id="cfg-firma2Nombre" type="text" class="form-control" placeholder="Opcional" />
+              </label>
+              <label class="form-label">
+                Firma 2 — Cargo
+                <input id="cfg-firma2Cargo" type="text" class="form-control" placeholder="Opcional" />
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Panel derecho: Vista previa A4 horizontal en tiempo real -->
+    <section class="space-y-3 xl:sticky xl:top-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Vista previa en vivo (A4 horizontal)</h2>
+          <p class="text-xs text-slate-500">Los datos del destinatario y motivo se rellenan automáticamente al emitir cada diploma.</p>
+        </div>
+        <span id="estado-disenador" class="text-xs font-medium text-slate-500" role="status"></span>
+      </div>
+
+      <div
+        id="escenario-disenador"
+        class="w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-200/70 shadow-card"
+        style="aspect-ratio: 297 / 210;"
+      >
+        <iframe
+          id="marco-disenador"
+          title="Vista previa en vivo de la plantilla"
+          class="block origin-top-left border-0 bg-white"
+          style="width:1123px;height:794px;"
+          scrolling="no"
+          sandbox="allow-same-origin"
+        ></iframe>
+      </div>
+
+      <details class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-card">
+        <summary class="cursor-pointer font-semibold text-slate-700 select-none">
+          Probar con otros datos de ejemplo (no se guardan en la plantilla)
+        </summary>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="form-label">
+            Nombre de ejemplo
+            <input id="ejemplo-nombre" type="text" class="form-control" value="María Elena Ramírez López" />
+          </label>
+          <label class="form-label">
+            Motivo del diploma de ejemplo
+            <input id="ejemplo-titulo" type="text" class="form-control" value="Reconocimiento al Voluntariado Destacado" />
+          </label>
+          <label class="form-label sm:col-span-2">
+            Descripción de ejemplo
+            <input id="ejemplo-descripcion" type="text" class="form-control" value="Por su entrega solidaria, compromiso comunitario y apoyo constante en las jornadas de bienestar familiar." />
+          </label>
+        </div>
+      </details>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .tab-btn {
+    color: #64748b;
+  }
+  .tab-btn:hover {
+    color: #1e293b;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: var(--color-brand-700);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+  }
+</style>
+
+<script>
+  import {
+    CONFIG_PLANTILLA_PREDETERMINADA,
+    PRESETS_PLANTILLA,
+    aplicarDatosEjemplo,
+    compilarConfigPlantillaAHtml,
+    type PlantillaDiplomaConfig,
+  } from "../../lib/diplomaConfig";
+  import { obtenerPlantilla, subirPlantilla, actualizarPlantillaApi } from "../../lib/diplomas";
+  import { htmlDiplomaAPdfBytes, guardarArchivoPdf } from "../../lib/diplomaPdf";
+
+  const params = new URLSearchParams(window.location.search);
+  const editId = params.get("id")?.trim() || null;
+
+  const marco = document.getElementById("marco-disenador") as HTMLIFrameElement;
+  const escenario = document.getElementById("escenario-disenador")!;
+  const errorEl = document.getElementById("error-disenador")!;
+  const exitoEl = document.getElementById("exito-disenador")!;
+  const exitoTexto = document.getElementById("exito-texto")!;
+  const estadoEl = document.getElementById("estado-disenador")!;
+  const btnGuardar = document.getElementById("btn-guardar-plantilla") as HTMLButtonElement;
+  const btnProbarPdf = document.getElementById("btn-probar-pdf") as HTMLButtonElement;
+  const inpNombre = document.getElementById("inp-nombre") as HTMLInputElement;
+  const inpDescripcion = document.getElementById("inp-descripcion") as HTMLTextAreaElement;
+  const inpFondoImagen = document.getElementById("inp-fondo-imagen") as HTMLInputElement;
+  const btnQuitarFondoImg = document.getElementById("btn-quitar-fondo-img") as HTMLButtonElement;
+
+  const ejemploNombre = document.getElementById("ejemplo-nombre") as HTMLInputElement;
+  const ejemploTitulo = document.getElementById("ejemplo-titulo") as HTMLInputElement;
+  const ejemploDescripcion = document.getElementById("ejemplo-descripcion") as HTMLInputElement;
+
+  let config: PlantillaDiplomaConfig = { ...CONFIG_PLANTILLA_PREDETERMINADA };
+
+  const ajustarEscala = () => {
+    marco.style.transform = `scale(${escenario.clientWidth / 1123})`;
+  };
+  new ResizeObserver(ajustarEscala).observe(escenario);
+  ajustarEscala();
+
+  const mostrarError = (msg: string) => {
+    exitoEl.style.display = "none";
+    errorEl.textContent = msg;
+    errorEl.style.display = "block";
+  };
+
+  // Pestañas del panel izquierdo
+  document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll<HTMLElement>(".tab-panel").forEach((p) => {
+        p.classList.toggle("hidden", p.dataset.panel !== target);
+      });
+    });
+  });
+
+  function actualizarEtiquetasRangos() {
+    const set = (id: string, txt: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+    set("val-margenExteriorMm", `${config.margenExteriorMm} mm`);
+    set("val-margenInteriorMm", `${config.margenInteriorMm} mm`);
+    set("val-fondoImagenOpacidad", `${Math.round(config.fondoImagenOpacidad * 100)}%`);
+    set("val-marcoGrosorMm", `${config.marcoGrosorMm} mm`);
+    set("val-tamanoTituloMm", `${config.tamanoTituloMm} mm`);
+    set("val-tamanoNombreMm", `${config.tamanoNombreMm} mm`);
+    set("val-tamanoCuerpoMm", `${config.tamanoCuerpoMm} mm`);
+    set("val-marcaAguaOpacidad", `${Math.round(config.marcaAguaOpacidad * 100)}%`);
+    set("val-marcaAguaTamanoMm", `${config.marcaAguaTamanoMm} mm`);
+    set("val-marcaAguaRotacion", `${config.marcaAguaRotacion}°`);
+    btnQuitarFondoImg.hidden = !config.fondoImagen;
+  }
+
+  function renderizarPreview() {
+    actualizarEtiquetasRangos();
+    const htmlBase = compilarConfigPlantillaAHtml(config);
+    marco.srcdoc = aplicarDatosEjemplo(htmlBase, {
+      nombre: ejemploNombre.value,
+      titulo: ejemploTitulo.value,
+      descripcion: ejemploDescripcion.value,
+    });
+  }
+
+  function sincronizarControlesDesdeConfig() {
+    for (const [clave, valor] of Object.entries(config)) {
+      const el = document.getElementById(`cfg-${clave}`) as HTMLInputElement | HTMLSelectElement | null;
+      if (!el) continue;
+      if (el instanceof HTMLInputElement && el.type === "checkbox") {
+        el.checked = Boolean(valor);
+      } else {
+        el.value = String(valor ?? "");
+      }
+    }
+    renderizarPreview();
+  }
+
+  // Escuchar todos los controles cfg-*
+  document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[id^="cfg-"]').forEach((el) => {
+    const clave = el.id.replace("cfg-", "") as keyof PlantillaDiplomaConfig;
+    const evento = el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "color") ? "change" : "input";
+    const handler = () => {
+      if (el instanceof HTMLInputElement && el.type === "checkbox") {
+        (config as any)[clave] = el.checked;
+      } else if (el instanceof HTMLInputElement && (el.type === "range" || el.type === "number")) {
+        (config as any)[clave] = Number(el.value);
+      } else {
+        (config as any)[clave] = el.value;
+      }
+      renderizarPreview();
+    };
+    el.addEventListener(evento, handler);
+    if (evento !== "change") el.addEventListener("change", handler);
+  });
+
+  // Datos de ejemplo en vivo
+  [ejemploNombre, ejemploTitulo, ejemploDescripcion].forEach((el) => el.addEventListener("input", renderizarPreview));
+
+  // Presets rápidos
+  document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = PRESETS_PLANTILLA.find((p) => p.id === btn.dataset.preset);
+      if (!preset) return;
+      config = { ...CONFIG_PLANTILLA_PREDETERMINADA, ...preset.config, version: 1 };
+      sincronizarControlesDesdeConfig();
+      estadoEl.textContent = `Estilo "${preset.nombre}" aplicado.`;
+    });
+  });
+
+  // Imagen de fondo (base64 con límite de 250 KB)
+  inpFondoImagen.addEventListener("change", () => {
+    const file = inpFondoImagen.files?.[0];
+    if (!file) return;
+    if (file.size > 250 * 1024) {
+      mostrarError("La imagen de fondo debe pesar menos de 250 KB para mantener rápida la generación de PDF.");
+      inpFondoImagen.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        errorEl.style.display = "none";
+        config.fondoImagen = reader.result;
+        renderizarPreview();
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  btnQuitarFondoImg.addEventListener("click", () => {
+    config.fondoImagen = "";
+    inpFondoImagen.value = "";
+    renderizarPreview();
+  });
+
+  // Probar PDF en vivo
+  btnProbarPdf.addEventListener("click", async () => {
+    const original = btnProbarPdf.innerHTML;
+    btnProbarPdf.disabled = true;
+    btnProbarPdf.textContent = "Generando PDF...";
+    errorEl.style.display = "none";
+    try {
+      const html = aplicarDatosEjemplo(compilarConfigPlantillaAHtml(config), {
+        nombre: ejemploNombre.value,
+        titulo: ejemploTitulo.value,
+        descripcion: ejemploDescripcion.value,
+      });
+      const bytes = await htmlDiplomaAPdfBytes(html);
+      const nombreArchivo = `${(inpNombre.value.trim() || "vista-previa-plantilla").toLowerCase().replace(/[^a-z0-9-_]+/g, "-")}.pdf`;
+      const guardado = await guardarArchivoPdf(nombreArchivo, bytes);
+      estadoEl.textContent = guardado ? `PDF de prueba guardado: ${guardado}` : "Guardado cancelado.";
+    } catch (e) {
+      mostrarError(`No se pudo generar el PDF de prueba: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      btnProbarPdf.innerHTML = original;
+      btnProbarPdf.disabled = false;
+    }
+  });
+
+  // Guardar / Actualizar plantilla
+  btnGuardar.addEventListener("click", async () => {
+    errorEl.style.display = "none";
+    exitoEl.style.display = "none";
+    const nombre = inpNombre.value.trim();
+    if (!nombre) {
+      mostrarError("Ingresá un nombre para la plantilla en la pestaña General.");
+      document.querySelector<HTMLButtonElement>('.tab-btn[data-tab="general"]')?.click();
+      inpNombre.focus();
+      return;
+    }
+
+    const original = btnGuardar.innerHTML;
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = "Guardando...";
+    try {
+      const payload = {
+        nombre,
+        descripcion: inpDescripcion.value.trim(),
+        config,
+      };
+      if (editId) {
+        await actualizarPlantillaApi(editId, payload);
+        exitoTexto.textContent = `Plantilla "${nombre}" actualizada correctamente.`;
+      } else {
+        const creada = await subirPlantilla(payload);
+        exitoTexto.textContent = `Plantilla "${creada.nombre}" creada y lista para usar en diplomas.`;
+        window.history.replaceState({}, "", `/diplomas/disenador?id=${encodeURIComponent(creada.id)}`);
+      }
+      exitoEl.style.display = "flex";
+      estadoEl.textContent = "Cambios guardados en SQLite.";
+    } catch (e) {
+      mostrarError(`No se pudo guardar la plantilla: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      btnGuardar.innerHTML = original;
+      btnGuardar.disabled = false;
+    }
+  });
+
+  // Cargar plantilla existente si viene ?id=...
+  async function iniciar() {
+    if (editId) {
+      estadoEl.textContent = "Cargando plantilla...";
+      try {
+        const p = await obtenerPlantilla(editId);
+        inpNombre.value = p.nombre;
+        inpDescripcion.value = p.descripcion;
+        if (p.config) {
+          config = { ...CONFIG_PLANTILLA_PREDETERMINADA, ...p.config, version: 1 };
+        }
+        const titleEl = document.getElementById("page-title");
+        if (titleEl) titleEl.textContent = `Editar plantilla: ${p.nombre}`;
+        estadoEl.textContent = "Plantilla cargada.";
+      } catch (e) {
+        mostrarError(`No se pudo cargar la plantilla: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    sincronizarControlesDesdeConfig();
+  }
+
+  iniciar();
+</script>

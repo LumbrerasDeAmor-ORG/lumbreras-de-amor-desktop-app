@@ -139,11 +139,25 @@ const [coordinadores, voluntarios] = await Promise.all([
     </div>
   </form>
 
-  <div id="preview" class="card" style="display:none; max-width: 700px; margin-top: 1.2rem;">
-    <strong style="font-size:0.85rem; color:#166534;">✔ Jornada registrada correctamente</strong>
-    <pre id="preview-content" style="margin-top:0.7rem; font-size:0.78rem; background:#f4f6f8; padding:0.8rem; border-radius:8px; white-space:pre-wrap;"></pre>
-    <div style="margin-top:0.8rem;">
-      <a href="/jornadas"><button class="btn btn-primary" type="button">Volver al listado de Jornadas</button></a>
+  <div
+    id="preview"
+    class="mx-auto mt-5 w-full max-w-3xl rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card"
+    style="display:none;"
+    role="status"
+  >
+    <div class="flex items-start gap-3">
+      <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-inset ring-emerald-200 [&_.ico]:m-0">
+        <Icon name="check" size={18} />
+      </div>
+      <div class="min-w-0 flex-1">
+        <p id="preview-title" class="text-sm font-semibold text-emerald-900">Jornada registrada correctamente</p>
+        <p id="preview-message" class="mt-1 text-[13px] text-emerald-800">
+          La jornada comunitaria se guardó correctamente en la base de datos local.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <a href="/jornadas" class="btn btn-primary">Volver al listado de Jornadas</a>
+        </div>
+      </div>
     </div>
   </div>
 </Layout>
@@ -163,7 +177,8 @@ const [coordinadores, voluntarios] = await Promise.all([
   const form = document.getElementById("form-jornada") as HTMLFormElement | null;
   const errorEl = document.getElementById("form-error");
   const preview = document.getElementById("preview");
-  const previewContent = document.getElementById("preview-content");
+  const previewTitle = document.getElementById("preview-title");
+  const previewMessage = document.getElementById("preview-message");
   const btnAddServicio = document.getElementById("btn-add-servicio");
   const listaServicios = document.getElementById("lista-servicios");
 
@@ -229,8 +244,19 @@ const [coordinadores, voluntarios] = await Promise.all([
         throw new Error(result.error || "No se pudo guardar la jornada en SQLite");
       }
 
-      if (preview && previewContent) {
-        previewContent.textContent = JSON.stringify(result.data, null, 2);
+      if (preview) {
+        const titulo = String(data.titulo ?? "").trim();
+        const fecha = String(data.fecha ?? "").trim();
+        const ubicacion = String(data.ubicacion ?? "").trim();
+        if (previewTitle) {
+          previewTitle.textContent = titulo ? `Jornada registrada: ${titulo}` : "Jornada registrada correctamente";
+        }
+        if (previewMessage) {
+          const detalles = [fecha, ubicacion].filter(Boolean).join(" · ");
+          previewMessage.textContent = detalles
+            ? `Guardada en la base de datos local (${detalles}, ${servicios.length} ${servicios.length === 1 ? "servicio" : "servicios"}).`
+            : "La jornada comunitaria se guardó correctamente en la base de datos local.";
+        }
         preview.style.display = "block";
         preview.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }

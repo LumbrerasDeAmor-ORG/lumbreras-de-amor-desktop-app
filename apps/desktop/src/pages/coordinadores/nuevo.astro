@@ -84,11 +84,25 @@ import Icon from "../../componentes/icon.astro";
     </div>
   </form>
 
-  <div id="preview" class="card" style="display:none; max-width: 640px; margin-top: 1.2rem;">
-    <strong id="preview-title" style="font-size:0.85rem; color:#166534;">✔ Coordinador guardado en la base de datos SQLite local</strong>
-    <pre id="preview-content" style="margin-top:0.7rem; font-size:0.78rem; background:#f4f6f8; padding:0.8rem; border-radius:8px; white-space:pre-wrap;"></pre>
-    <div style="margin-top:0.8rem;">
-      <a href="/coordinadores"><button class="btn btn-primary" type="button">Ir al listado de Coordinadores</button></a>
+  <div
+    id="preview"
+    class="mx-auto mt-5 w-full max-w-3xl rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card"
+    style="display:none;"
+    role="status"
+  >
+    <div class="flex items-start gap-3">
+      <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-inset ring-emerald-200 [&_.ico]:m-0">
+        <Icon name="check" size={18} />
+      </div>
+      <div class="min-w-0 flex-1">
+        <p id="preview-title" class="text-sm font-semibold text-emerald-900">Coordinador registrado correctamente</p>
+        <p id="preview-message" class="mt-1 text-[13px] text-emerald-800">
+          Los datos del coordinador se guardaron correctamente en la base de datos local.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <a href="/coordinadores" class="btn btn-primary">Ir al listado de Coordinadores</a>
+        </div>
+      </div>
     </div>
   </div>
 </Layout>
@@ -110,7 +124,7 @@ import Icon from "../../componentes/icon.astro";
   const errorEl = document.getElementById("form-error");
   const preview = document.getElementById("preview");
   const previewTitle = document.getElementById("preview-title");
-  const previewContent = document.getElementById("preview-content");
+  const previewMessage = document.getElementById("preview-message");
   const dpiInput = document.getElementById("dpi-coordinador") as HTMLInputElement | null;
 
   dpiInput?.addEventListener("input", () => {
@@ -187,17 +201,17 @@ import Icon from "../../componentes/icon.astro";
       return;
     }
 
-    let savedRecord: Record<string, unknown> = payload;
+    let guardadoEnSidecar = false;
 
     try {
-      const res = await fetch("http://127.0.0.1:4111/coordinadores", {
+      const res = await fetch(`${SIDECAR_URL}/coordinadores`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const result = await res.json();
       if (res.ok && result.success) {
-        savedRecord = result.data;
+        guardadoEnSidecar = true;
       }
     } catch {
       // Fallback local si el Sidecar está offline
@@ -210,11 +224,16 @@ import Icon from "../../componentes/icon.astro";
       localStorage.setItem("lumbreras_coordinadores_creados", JSON.stringify(list));
     } catch {}
 
-    if (preview && previewContent) {
+    if (preview) {
+      const nombreCompleto = `${nombres} ${apellidos}`.trim();
       if (previewTitle) {
-        previewTitle.textContent = `✔ Coordinador guardado (${nombres} ${apellidos})`;
+        previewTitle.textContent = `Coordinador guardado: ${nombreCompleto}`;
       }
-      previewContent.textContent = JSON.stringify(savedRecord, null, 2);
+      if (previewMessage) {
+        previewMessage.textContent = guardadoEnSidecar
+          ? `${nombreCompleto} (${payload.especialidad}) quedó registrado correctamente en la base de datos local.`
+          : `${nombreCompleto} se guardó localmente en este equipo (el servicio local no estaba disponible).`;
+      }
       preview.style.display = "block";
       preview.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }

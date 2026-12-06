@@ -7,45 +7,50 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const rootDir = path.resolve(__dirname, "..");
-const distDir = path.join(rootDir, "dist");
-fs.mkdirSync(distDir, { recursive: true });
+const monorepoRoot = path.resolve(rootDir, "../..");
+const tauriBinariesDir = path.join(monorepoRoot, "apps/desktop/src-tauri/binaries");
+fs.mkdirSync(tauriBinariesDir, { recursive: true });
 
-console.log("[Sidecar Build] Compilando binario con Bun...");
-const binaryPath = path.join(distDir, "data-sidecar-bin");
-execSync(`bun build --compile src/index.ts --outfile ${binaryPath}`, {
+function detectarTargetTriple(): string {
+  const arg = process.argv.find((a) => a.startsWith("--target="));
+  if (arg) return arg.slice("--target=".length).trim();
+  if (process.env.TAURI_ENV_TARGET_TRIPLE) return process.env.TAURI_ENV_TARGET_TRIPLE.trim();
+
+  try {
+    const out = execSync("rustc -vV", { encoding: "utf8" });
+    const match = /^host:\s*(\S+)/m.exec(out);
+    if (match?.[1]) return match[1];
+  } catch {
+    // Fallback por plataforma si rustc no está disponible
+  }
+
+  if (process.platform === "win32") return "x86_64-pc-windows-msvc";
+  if (process.platform === "darwin") {
+    return process.arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
+  }
+  return "x86_64-unknown-linux-gnu";
+}
+
+function bunTargetParaTriple(triple: string): string | null {
+  if (triple.includes("windows")) return "bun-windows-x64";
+  if (triple.includes("darwin") && triple.includes("aarch64")) return "bun-darwin-arm64";
+  if (triple.includes("darwin")) return "bun-darwin-x64";
+  if (triple.includes("linux") && triple.includes("aarch64")) return "bun-linux-arm64";
+  if (triple.includes("linux")) return "bun-linux-x64";
+  return null;
+}
+
+const triple = detectarTargetTriple();
+const esWindows = triple.includes("windows");
+const ext = esWindows ? ".exe" : "";
+const tauriBinPath = path.join(tauriBinariesDir, `data-sidecar-${triple}${ext}`);
+const bunTarget = bunTargetParaTriple(triple);
+const targetFlag = bunTarget ? `--target=${bunTarget}` : "";
+
+console.log(`[Sidecar Build] Compilando binario autónomo para ${triple}...`);
+execSync(`bun build --compile ${targetFlag} src/index.ts --outfile "${tauriBinPath}"`, {
   cwd: rootDir,
   stdio: "inherit",
 });
 
-// Copiar módulo nativo @libsql/linux-x64-gnu al directorio dist si existe
-const monorepoRoot = path.resolve(rootDir, "../..");
-const pnpmDir = path.join(monorepoRoot, "node_modules/.pnpm");
-
-if (fs.existsSync(pnpmDir)) {
-  const entries = fs.readdirSync(pnpmDir);
-  const libsqlDirName = entries.find((e) => e.startsWith("@libsql+linux-x64-gnu"));
-  if (libsqlDirName) {
-    const srcAddonDir = path.join(
-      pnpmDir,
-      libsqlDirName,
-      "node_modules/@libsql/linux-x64-gnu"
-    );
-    const destDir = path.join(distDir, "node_modules/@libsql/linux-x64-gnu");
-    if (fs.existsSync(srcAddonDir)) {
-      console.log(`[Sidecar Build] Copiando addon nativo a ${destDir}...`);
-      fs.mkdirSync(path.dirname(destDir), { recursive: true });
-      fs.cpSync(srcAddonDir, destDir, { recursive: true });
-    }
-  }
-}
-
-// Crear launcher transparente data-sidecar para cargar el módulo nativo correctamente
-const launcherPath = path.join(distDir, "data-sidecar");
-const launcherScript = `#!/usr/bin/env bash
-DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-export NODE_PATH="$DIR/node_modules\${NODE_PATH:+:\$NODE_PATH}"
-exec "$DIR/data-sidecar-bin" "$@"
-`;
-fs.writeFileSync(launcherPath, launcherScript, { encoding: "utf-8", mode: 0o755 });
-console.log(`[Sidecar Build] Launcher ejecutable generado en ${launcherPath}`);
-console.log("[Sidecar Build] ¡Compilación finalizada exitosamente!");
+console.log(`[Sidecar Build] Binario Tauri generado en ${tauriBinPath}`);

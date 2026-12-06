@@ -64,6 +64,9 @@ jobs:
       - name: Generate Prisma Database Client
         run: pnpm db:generate
 
+      - name: Build Embedded Sidecar Binary
+        run: pnpm sidecar:build
+
       - name: Build Astro Frontend
         run: pnpm build
 
@@ -71,6 +74,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         with:
           projectPath: "./apps/desktop"
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}

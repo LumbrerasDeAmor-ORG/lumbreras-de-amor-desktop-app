@@ -82,9 +82,6 @@ importers:
 
   packages/sidecar:
     dependencies:
-      '@libsql/linux-x64-gnu':
-        specifier: ^0.5.29
-        version: 0.5.29
       '@lumbreras/database':
         specifier: workspace:*
         version: link:../database
@@ -98,6 +95,10 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+    optionalDependencies:
+      '@libsql/linux-x64-gnu':
+        specifier: ^0.5.29
+        version: 0.5.29
 
 packages:
 
@@ -4089,7 +4090,8 @@ snapshots:
   '@libsql/linux-x64-gnu@0.4.7':
     optional: true
 
-  '@libsql/linux-x64-gnu@0.5.29': {}
+  '@libsql/linux-x64-gnu@0.5.29':
+    optional: true
 
   '@libsql/linux-x64-musl@0.4.7':
     optional: true

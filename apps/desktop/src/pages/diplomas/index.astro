@@ -19,7 +19,7 @@ import Layout from "../../layouts/Layout.astro";
   <!-- ───────── Diplomas ───────── -->
   <section id="panel-diplomas">
     <div class="mb-3 flex flex-wrap items-center gap-3">
-      <input id="buscar-diploma" type="search" class="form-control !w-80" placeholder="Buscar por nombre, título o descripción..." aria-label="Buscar diplomas" />
+      <input id="buscar-diploma" type="search" class="form-control !w-80" placeholder="Buscar por nombre, motivo o descripción..." aria-label="Buscar diplomas" />
       <label class="flex items-center gap-2 text-[13px] text-slate-500">Desde <input id="fecha-desde" type="date" class="form-control !w-auto" /></label>
       <label class="flex items-center gap-2 text-[13px] text-slate-500">Hasta <input id="fecha-hasta" type="date" class="form-control !w-auto" /></label>
     </div>
@@ -112,7 +112,7 @@ import Layout from "../../layouts/Layout.astro";
       { id: "nombre", header: "Nombre", accessor: (d) => d.nombre, cell: (d) => `<div class="font-semibold text-slate-900">${esc(d.nombre)}</div>` },
       {
         id: "titulo",
-        header: "Título",
+        header: "Motivo del diploma",
         accessor: (d) => d.titulo,
         cell: (d) => `<div class="text-slate-800">${esc(d.titulo)}</div>${d.descripcion ? `<div class="mt-0.5 line-clamp-1 max-w-[320px] text-xs text-slate-500">${esc(d.descripcion)}</div>` : ""}`,
       },

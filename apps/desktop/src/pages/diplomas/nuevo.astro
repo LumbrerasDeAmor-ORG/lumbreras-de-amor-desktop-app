@@ -39,59 +39,46 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
     <div class="form-card-body">
       <div class="form-grid">
-        <label style="grid-column: 1 / -1;">
-          Tipo de destinatario *
-          <select id="select-tipo-destinatario" name="tipoDestinatario" required>
-            <option value="Persona" selected>Persona (Beneficiaria, Niño, Voluntario o Coordinador)</option>
-            <option value="Entidad">Entidad / Organización (Fundación, Empresa o Institución Aliada)</option>
-          </select>
-        </label>
-
-        <!-- Campos separados para Persona (estilo formulario de Mujeres) -->
+        <!-- Destinatario: persona (nombres y apellidos) o entidad (sin lista desplegable obligatoria) -->
         <div id="grupo-persona" class="destinatario-subgrid" style="grid-column: 1 / -1;">
           <label>
-            Nombres *
+            Nombres
             <input
               id="input-nombres-persona"
               name="nombres"
               type="text"
               placeholder="Ej: Laura Camila"
-              required
             />
           </label>
           <label>
-            Apellidos *
+            Apellidos
             <input
               id="input-apellidos-persona"
               name="apellidos"
               type="text"
               placeholder="Ej: Ortiz Gómez"
-              required
             />
-          </label>
-        </div>
-
-        <!-- Campo único cuando el destinatario es una Entidad -->
-        <div id="grupo-entidad" style="grid-column: 1 / -1; display: none;">
-          <label>
-            Nombre de la entidad u organización *
-            <input
-              id="input-nombre-entidad"
-              name="nombreEntidad"
-              type="text"
-              list="sugerencias-entidades"
-              placeholder="Ej: Fundación Bolívar Construye"
-            />
-            <datalist id="sugerencias-entidades">
-              {sugerenciasEntidades.map((entidad) => (
-                <option value={entidad} />
-              ))}
-            </datalist>
           </label>
         </div>
 
         <label style="grid-column: 1 / -1;">
-          Título o motivo del diploma *
+          Entidad u organización (si el diploma es para una institución)
+          <input
+            id="input-nombre-entidad"
+            name="nombreEntidad"
+            type="text"
+            list="sugerencias-entidades"
+            placeholder="Ej: Fundación Bolívar Construye (dejar vacío si es para una persona)"
+          />
+          <datalist id="sugerencias-entidades">
+            {sugerenciasEntidades.map((entidad) => (
+              <option value={entidad} />
+            ))}
+          </datalist>
+        </label>
+
+        <label style="grid-column: 1 / -1;">
+          Motivo del diploma *
           <input
             id="input-titulo-diploma"
             name="titulo"
@@ -226,9 +213,6 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
   const form = document.getElementById("form-diploma") as HTMLFormElement | null;
   const errorEl = document.getElementById("form-error");
-  const selectTipoDestinatario = document.getElementById("select-tipo-destinatario") as HTMLSelectElement | null;
-  const grupoPersona = document.getElementById("grupo-persona");
-  const grupoEntidad = document.getElementById("grupo-entidad");
   const inputNombres = document.getElementById("input-nombres-persona") as HTMLInputElement | null;
   const inputApellidos = document.getElementById("input-apellidos-persona") as HTMLInputElement | null;
   const inputNombreEntidad = document.getElementById("input-nombre-entidad") as HTMLInputElement | null;
@@ -239,19 +223,6 @@ const hoyIso = new Date().toISOString().slice(0, 10);
   const previewCodigo = document.getElementById("preview-codigo");
   const previewMessage = document.getElementById("preview-message");
   const linkVerDiploma = document.getElementById("link-ver-diploma") as HTMLAnchorElement | null;
-
-  function actualizarModoDestinatario() {
-    const esEntidad = selectTipoDestinatario?.value === "Entidad";
-    if (grupoPersona) grupoPersona.style.display = esEntidad ? "none" : "grid";
-    if (grupoEntidad) grupoEntidad.style.display = esEntidad ? "block" : "none";
-
-    if (inputNombres) inputNombres.required = !esEntidad;
-    if (inputApellidos) inputApellidos.required = !esEntidad;
-    if (inputNombreEntidad) inputNombreEntidad.required = esEntidad;
-  }
-
-  selectTipoDestinatario?.addEventListener("change", actualizarModoDestinatario);
-  actualizarModoDestinatario();
 
   function esNombreDeEntidad(nombre: string): boolean {
     return /\b(fundaci[oó]n|asociaci[oó]n|s\.a\.|s\.a\.s\.|cooperativa|empresa|iglesia|universidad|colegio|instituto|ministerio|ong|corporaci[oó]n|distribuidora|farmac[eé]utica|grupo|centro)\b/i.test(
@@ -302,7 +273,8 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
         if (esEntidad) {
           llenarFormulario(form, {
-            tipoDestinatario: "Entidad",
+            nombres: "",
+            apellidos: "",
             nombreEntidad: nombreCompleto,
             titulo: diploma.titulo,
             fechaEntrega: diploma.fechaEntrega,
@@ -314,9 +286,9 @@ const hoyIso = new Date().toISOString().slice(0, 10);
           const partes = nombreCompleto.split(/\s+/).filter(Boolean);
           const mitad = Math.max(1, Math.ceil(partes.length / 2));
           llenarFormulario(form, {
-            tipoDestinatario: "Persona",
             nombres: partes.slice(0, mitad).join(" "),
             apellidos: partes.slice(mitad).join(" "),
+            nombreEntidad: "",
             titulo: diploma.titulo,
             fechaEntrega: diploma.fechaEntrega,
             plantillaId: diploma.plantillaId || "",
@@ -324,7 +296,6 @@ const hoyIso = new Date().toISOString().slice(0, 10);
             notas: diploma.notas || "",
           });
         }
-        actualizarModoDestinatario();
       })
       .catch((err) => {
         mostrarError(errorEl, `No se pudo cargar el diploma: ${(err as Error).message}`);
@@ -339,7 +310,6 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       const hoy = new Date().toISOString().slice(0, 10);
       const inputFecha = document.getElementById("input-fecha-entrega") as HTMLInputElement | null;
       if (inputFecha) inputFecha.value = hoy;
-      actualizarModoDestinatario();
     }, 0);
   });
 
@@ -354,11 +324,20 @@ const hoyIso = new Date().toISOString().slice(0, 10);
     if (errorEl) errorEl.style.display = "none";
 
     const fd = new FormData(form);
-    const tipoDestinatario = String(fd.get("tipoDestinatario") ?? "Persona");
-    const nombreFinal =
-      tipoDestinatario === "Entidad"
-        ? String(fd.get("nombreEntidad") ?? "").trim()
-        : `${String(fd.get("nombres") ?? "").trim()} ${String(fd.get("apellidos") ?? "").trim()}`.trim();
+    const nombres = String(fd.get("nombres") ?? "").trim();
+    const apellidos = String(fd.get("apellidos") ?? "").trim();
+    const nombreEntidad = String(fd.get("nombreEntidad") ?? "").trim();
+    const nombrePersona = `${nombres} ${apellidos}`.trim();
+    const nombreFinal = nombreEntidad || nombrePersona;
+
+    if (!nombreEntidad && (!nombres || !apellidos)) {
+      mostrarError(
+        errorEl,
+        "Ingresá los nombres y apellidos de la persona o el nombre de la entidad destinataria."
+      );
+      (nombres ? inputApellidos : inputNombres)?.focus();
+      return;
+    }
 
     const payload: DiplomaInput = {
       nombre: nombreFinal,
@@ -370,7 +349,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
     };
 
     if (!payload.nombre || !payload.titulo || !payload.fechaEntrega) {
-      mostrarError(errorEl, "El nombre del destinatario, el título y la fecha de entrega son obligatorios.");
+      mostrarError(errorEl, "El destinatario, el motivo del diploma y la fecha de entrega son obligatorios.");
       return;
     }
 

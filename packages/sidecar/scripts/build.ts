@@ -53,4 +53,43 @@ execSync(`bun build --compile ${targetFlag} src/index.ts --outfile "${tauriBinPa
   stdio: "inherit",
 });
 
+function libsqlAddonParaTriple(t: string): string | null {
+  if (t.includes("windows")) return "win32-x64-msvc";
+  if (t.includes("darwin") && t.includes("aarch64")) return "darwin-arm64";
+  if (t.includes("darwin")) return "darwin-x64";
+  if (t.includes("linux") && t.includes("aarch64")) return "linux-arm64-gnu";
+  if (t.includes("linux")) return "linux-x64-gnu";
+  return null;
+}
+
+const addonName = libsqlAddonParaTriple(triple);
+if (addonName) {
+  const pnpmDir = path.join(monorepoRoot, "node_modules/.pnpm");
+  const destDir = path.join(tauriBinariesDir, "node_modules", "@libsql", addonName);
+  fs.rmSync(path.join(tauriBinariesDir, "node_modules"), { recursive: true, force: true });
+
+  const candidates = fs.existsSync(pnpmDir)
+    ? fs
+        .readdirSync(pnpmDir)
+        .filter((d) => d.startsWith(`@libsql+${addonName}@`))
+        .sort()
+        .reverse()
+    : [];
+
+  let copied = false;
+  for (const cand of candidates) {
+    const srcAddon = path.join(pnpmDir, cand, "node_modules", "@libsql", addonName);
+    if (fs.existsSync(srcAddon)) {
+      fs.mkdirSync(path.dirname(destDir), { recursive: true });
+      fs.cpSync(srcAddon, destDir, { recursive: true });
+      console.log(`[Sidecar Build] Addon nativo @libsql/${addonName} copiado desde ${cand}`);
+      copied = true;
+      break;
+    }
+  }
+  if (!copied) {
+    console.warn(`[Sidecar Build] Aviso: no se encontró @libsql/${addonName} en ${pnpmDir}`);
+  }
+}
+
 console.log(`[Sidecar Build] Binario Tauri generado en ${tauriBinPath}`);

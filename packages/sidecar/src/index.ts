@@ -35,16 +35,36 @@ cargarEnvSiExiste();
 
 // Configuración de rutas para módulos nativos (.node) cuando se ejecuta como binario autónomo
 const binaryDir = path.dirname(process.execPath);
-const sidecarNodeModules = path.join(binaryDir, "node_modules");
-process.env.NODE_PATH = process.env.NODE_PATH
-  ? `${sidecarNodeModules}:${process.env.NODE_PATH}`
-  : sidecarNodeModules;
+const candidateNodeModules = [
+  path.join(binaryDir, "node_modules"),
+  path.join(binaryDir, "binaries", "node_modules"),
+];
+process.env.NODE_PATH = [
+  ...candidateNodeModules,
+  ...(process.env.NODE_PATH ? [process.env.NODE_PATH] : []),
+].join(path.delimiter);
 if (typeof (Module as any)._initPaths === "function") {
   (Module as any)._initPaths();
 }
 
+const origResolve = (Module as any)._resolveFilename;
+if (typeof origResolve === "function") {
+  (Module as any)._resolveFilename = function (request: string, parent: any, isMain: boolean, options: any) {
+    if (request.startsWith("@libsql/")) {
+      for (const base of candidateNodeModules) {
+        const direct = path.join(base, request);
+        if (fs.existsSync(direct)) {
+          return origResolve.call(this, direct, parent, isMain, options);
+        }
+      }
+    }
+    return origResolve.call(this, request, parent, isMain, options);
+  };
+}
+
 const {
   createDatabaseClient,
+  ensureDatabaseSchema,
   seedDatabaseIfNeeded,
   crearEventoConVoluntarios,
   actualizarEvento,
@@ -98,8 +118,11 @@ const db = usarTurso
 
 const etiquetaDb = usarTurso ? "Turso (remota)" : "SQLite local";
 
-// Asegurar datos de prueba iniciales
+// Asegurar esquema y datos de prueba iniciales
 try {
+  if (!usarTurso && !esEntornoTest) {
+    await ensureDatabaseSchema(db);
+  }
   const seeded = await seedDatabaseIfNeeded(db);
   console.log(
     `[Sidecar] Base de datos ${etiquetaDb} sincronizada (${seeded.mujeresCount} mujeres, ${seeded.ninosCount} niños, ${seeded.voluntariosCount} voluntarios, ${seeded.eventosCount} eventos, ${seeded.jornadasCount} jornadas, ${seeded.donacionesCount} donaciones, ${seeded.diplomasCount} diplomas)`

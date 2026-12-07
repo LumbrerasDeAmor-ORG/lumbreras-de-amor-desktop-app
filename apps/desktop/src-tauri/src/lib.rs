@@ -14,7 +14,7 @@ fn puerto_sidecar_activo() -> bool {
     .is_ok()
 }
 
-fn iniciar_sidecar() -> Option<Child> {
+fn iniciar_sidecar(app_handle: &tauri::AppHandle) -> Option<Child> {
     if puerto_sidecar_activo() {
         return None;
     }
@@ -33,6 +33,14 @@ fn iniciar_sidecar() -> Option<Child> {
 
     let mut cmd = Command::new(&ruta_bin);
     cmd.current_dir(&exe_dir);
+
+    if std::env::var_os("DATABASE_URL").is_none() {
+        if let Ok(app_data_dir) = app_handle.path().app_data_dir() {
+            let _ = std::fs::create_dir_all(&app_data_dir);
+            let db_path = app_data_dir.join("local.db");
+            cmd.env("DATABASE_URL", format!("file:{}", db_path.to_string_lossy()));
+        }
+    }
 
     if let Some(url) = option_env!("TURSO_DATABASE_URL") {
         if !url.is_empty() && std::env::var_os("TURSO_DATABASE_URL").is_none() {
@@ -78,7 +86,7 @@ pub fn run() {
                         .build(),
                 )?;
             }
-            if let Some(child) = iniciar_sidecar() {
+            if let Some(child) = iniciar_sidecar(app.handle()) {
                 if let Ok(mut guard) = app.state::<SidecarState>().0.lock() {
                     *guard = Some(child);
                 }
